@@ -59,14 +59,13 @@ bool Inject(HANDLE process, HANDLE thread)
 	LPVOID LoadLibAddr = (LPVOID)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryA");
 
 	LPVOID LoadLocation = VirtualAllocEx(process, 0, modloaderCore.size(), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	WriteProcessMemory(process, LoadLocation, modloaderCore.c_str(), modloaderCore.size(), NULL);
+	WriteProcessMemory(process, LoadLocation, modloaderCore.c_str(), modloaderCore.size() + 1, NULL);
 
 	HANDLE RemoteThread = CreateRemoteThread(process, 0, 0, (LPTHREAD_START_ROUTINE)LoadLibAddr, LoadLocation, 0, 0);
 	WaitForSingleObject(RemoteThread, INFINITE);
 
-	VirtualFreeEx(process, LoadLocation, modloaderCore.size(), MEM_RELEASE);
+	VirtualFreeEx(process, LoadLocation, modloaderCore.size() + 1, MEM_RELEASE);
 	CloseHandle(RemoteThread);
-	CloseHandle(process);
 	
 	return true;
 }
