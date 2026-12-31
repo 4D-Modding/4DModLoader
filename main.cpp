@@ -70,6 +70,26 @@ bool Inject(HANDLE process, HANDLE thread)
 	return true;
 }
 
+bool isConsoleApp(const std::string& path)
+{
+	std::ifstream file(path, std::ios::binary);
+
+	if (!file.is_open()) return true;
+
+	IMAGE_DOS_HEADER dos{};
+	file.read((char*)&dos, sizeof(dos));
+	if (!file || dos.e_magic != IMAGE_DOS_SIGNATURE) return false;
+
+	IMAGE_NT_HEADERS nt{};
+	file.seekg(dos.e_lfanew);
+	file.read((char*)&nt, sizeof(nt));
+	if (!file || nt.Signature != IMAGE_NT_SIGNATURE) return false;
+
+	file.close();
+
+	return nt.OptionalHeader.Subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI;
+}
+
 #define DEFAULT_JIT_DEBUGGER_CMD "C:\\Windows\\System32\\vsjitdebugger.exe -p"
 int main_(const std::vector<std::string>& args)
 {
@@ -154,6 +174,18 @@ int main_(const std::vector<std::string>& args)
 	}
 	if (!fdmOverrideStr.empty())
 		fdmExe = fdmOverrideStr.c_str();
+
+	DWORD processList[2];
+	DWORD processCount = GetConsoleProcessList(processList, 2);
+	if (processCount == 1 && !isConsoleApp(fdmExe))
+	{
+		FreeConsole();
+	}
+	else if (processCount > 0)
+	{
+		attachedToConsole = true;
+		SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), ENABLE_VIRTUAL_TERMINAL_PROCESSING | ENABLE_PROCESSED_OUTPUT);
+	}
 
 	if (!offline)
 	{
@@ -255,23 +287,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 int main(int argc, char* argv[])
 {
 	thisPath = argv[0];
-
-	DWORD processList[2];
-	DWORD processCount = GetConsoleProcessList(processList, 2);
-
-	if (processCount <= 1)
-	{
-		HWND hwnd = GetConsoleWindow();
-		if (hwnd)
-		{
-			FreeConsole();
-		}
-	}
-	else
-	{
-		attachedToConsole = true;
-		SetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), ENABLE_VIRTUAL_TERMINAL_PROCESSING | ENABLE_PROCESSED_OUTPUT);
-	}
 
 	args.reserve(argc - 1);
 	for (int i = 1; i < argc; ++i)

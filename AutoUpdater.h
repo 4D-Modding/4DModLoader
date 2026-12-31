@@ -1,6 +1,6 @@
 #pragma once
 
-#define VERSION "2026.12.31.0"
+#define VERSION "2026.12.31.1"
 
 //#define DEV
 
